@@ -1,0 +1,204 @@
+<!DOCTYPE html>
+<html lang="es" data-theme="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Mapa de Productos de Google × Antigravity</title>
+  <meta name="description" content="Mapa interactivo del ecosistema de productos de Google y cuáles están integrados en Google Antigravity." />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <!-- HEADER -->
+    <header class="topbar">
+      <div class="brand">
+        <div class="brand-logo" aria-hidden="true">
+          <span class="dot d-blue"></span>
+          <span class="dot d-red"></span>
+          <span class="dot d-yellow"></span>
+          <span class="dot d-green"></span>
+        </div>
+        <div>
+          <h1>Ecosistema Google <span class="accent-x">×</span> Antigravity</h1>
+          <p class="subtitle">Mapa interactivo de productos de Google y su nivel de inclusión en Antigravity</p>
+        </div>
+      </div>
+
+      <div class="topbar-actions">
+        <div class="view-switcher" role="tablist" aria-label="Modo de visualización">
+          <button class="view-btn active" data-view="map" role="tab" aria-selected="true">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><circle cx="12" cy="12" r="8" stroke-dasharray="3 3"/><circle cx="19" cy="5" r="2"/><circle cx="5" cy="19" r="2"/></svg>
+            Mapa Orbital
+          </button>
+          <button class="view-btn" data-view="grid" role="tab" aria-selected="false">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg>
+            Explorador
+          </button>
+        </div>
+
+        <button id="exportBtn" class="icon-btn" title="Exportar tabla a CSV">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+          <span>CSV</span>
+        </button>
+
+        <button id="themeToggle" class="icon-btn" title="Cambiar tema claro/oscuro" aria-label="Cambiar tema">
+          <svg id="themeIconSun" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="5"/><line x1="12" y1="1" x2="12" y2="3"/><line x1="12" y1="21" x2="12" y2="23"/><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"/><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"/><line x1="1" y1="12" x2="3" y2="12"/><line x1="21" y1="12" x2="23" y2="12"/><line x1="4.22" y1="19.78" x2="5.64" y2="18.36"/><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"/></svg>
+          <svg id="themeIconMoon" class="hidden" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
+        </button>
+      </div>
+    </header>
+
+    <!-- KPI STRIP -->
+    <section class="kpi-strip" aria-label="Resumen ejecutivo">
+      <div class="kpi-card">
+        <span class="kpi-label">Productos mapeados</span>
+        <div class="kpi-value" id="kpiTotal">0</div>
+        <span class="kpi-sub">7 familias de Google</span>
+      </div>
+      <div class="kpi-card kpi-included">
+        <span class="kpi-label">Incluidos en Antigravity</span>
+        <div class="kpi-value" id="kpiIncluded">0</div>
+        <div class="kpi-progress">
+          <div class="kpi-progress-bar" id="kpiBar"></div>
+        </div>
+        <span class="kpi-sub" id="kpiIncludedSub">Nativos + Plugins Oficiales</span>
+      </div>
+      <div class="kpi-card kpi-partial">
+        <span class="kpi-label">Integración Parcial</span>
+        <div class="kpi-value" id="kpiPartial">0</div>
+        <span class="kpi-sub">Partners / solo lectura / Dev</span>
+      </div>
+      <div class="kpi-card kpi-not">
+        <span class="kpi-label">No incluidos aún</span>
+        <div class="kpi-value" id="kpiNotIncluded">0</div>
+        <span class="kpi-sub">Consumo, hardware y otros</span>
+      </div>
+    </section>
+
+    <!-- FILTER BAR -->
+    <section class="controls-bar" aria-label="Filtros y búsqueda">
+      <div class="search-box">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+        <input id="searchInput" type="search" placeholder="Buscar producto, plugin ID o capacidad (ej. Gmail, BigQuery, Flutter)..." autocomplete="off" />
+        <button id="clearSearch" class="clear-btn hidden" title="Limpiar búsqueda">&times;</button>
+      </div>
+
+      <div class="filter-group" id="statusFilters" role="group" aria-label="Filtrar por estado en Antigravity">
+        <button class="chip active" data-status="all">Todos</button>
+        <button class="chip chip-included" data-status="included">✓ Incluidos</button>
+        <button class="chip chip-native" data-status="native"><span class="swatch s-native"></span>Nativo</button>
+        <button class="chip chip-official" data-status="official"><span class="swatch s-official"></span>Oficial</button>
+        <button class="chip chip-partial" data-status="partial"><span class="swatch s-partial"></span>Parcial</button>
+        <button class="chip chip-not" data-status="not_included"><span class="swatch s-not"></span>No incluido</button>
+      </div>
+
+      <div class="filter-group categories-row" id="categoryFilters" role="group" aria-label="Filtrar por categoría">
+        <!-- Populated dynamically -->
+      </div>
+    </section>
+
+    <!-- MAIN WORKSPACE -->
+    <main class="main-stage">
+      <!-- MAP VIEW -->
+      <section id="mapView" class="stage-view active">
+        <div class="map-toolbar">
+          <div class="layout-switcher" role="group" aria-label="Distribución del mapa">
+            <button class="mini-btn active" data-layout="orbits">Por Órbita Antigravity</button>
+            <button class="mini-btn" data-layout="categories">Por Categoría Google</button>
+          </div>
+
+          <div class="map-legend">
+            <span><i class="legend-dot s-native"></i>Nativo</span>
+            <span><i class="legend-dot s-official"></i>Plugin Oficial</span>
+            <span><i class="legend-dot s-partial"></i>Parcial</span>
+            <span><i class="legend-dot s-not"></i>No incluido</span>
+          </div>
+
+          <div class="zoom-controls">
+            <button id="zoomOutBtn" class="mini-icon-btn" title="Alejar">−</button>
+            <span id="zoomLabel" class="zoom-label">100%</span>
+            <button id="zoomInBtn" class="mini-icon-btn" title="Acercar">+</button>
+            <button id="resetViewBtn" class="mini-btn" title="Centrar mapa">Centrar</button>
+          </div>
+        </div>
+
+        <div class="map-canvas-wrap" id="mapCanvasWrap">
+          <svg id="mapSvg" class="map-svg" role="img" aria-label="Mapa interactivo de productos de Google y Antigravity"></svg>
+          <div id="mapTooltip" class="map-tooltip hidden" role="tooltip"></div>
+          <div class="map-hint">Arrastra para mover · Rueda del mouse para zoom · Haz clic en un nodo para ver detalles</div>
+        </div>
+      </section>
+
+      <!-- GRID / EXPLORER VIEW -->
+      <section id="gridView" class="stage-view">
+        <div class="grid-meta">
+          <span id="gridCount">Mostrando 0 productos</span>
+          <span class="grid-tip">Haz clic en cualquier tarjeta para abrir su ficha técnica en Antigravity</span>
+        </div>
+        <div id="cardsContainer" class="cards-container"></div>
+      </section>
+
+      <!-- DETAIL INSPECTOR PANEL -->
+      <aside id="detailPanel" class="detail-panel" aria-label="Detalles del producto">
+        <div class="detail-empty" id="detailEmpty">
+          <div class="detail-empty-orb">✦</div>
+          <h3>Explora cualquier producto</h3>
+          <p>Haz clic en un nodo del mapa o en una tarjeta para conocer qué hace el producto y cómo está integrado en <strong>Google Antigravity</strong>.</p>
+          <div class="quick-picks">
+            <span class="quick-label">Destacados en Antigravity:</span>
+            <div class="quick-buttons" id="quickPickButtons"></div>
+          </div>
+        </div>
+
+        <div class="detail-content hidden" id="detailContent">
+          <div class="detail-header">
+            <span id="detailBadge" class="status-badge">Estado</span>
+            <button id="closeDetailBtn" class="close-detail-btn" title="Cerrar ficha">&times;</button>
+          </div>
+          <div class="detail-cat" id="detailCategory">Categoría</div>
+          <h2 id="detailName">Nombre del producto</h2>
+          <p class="detail-tagline" id="detailTagline"></p>
+
+          <div class="detail-section">
+            <h4>¿Qué es?</h4>
+            <p id="detailDescription"></p>
+          </div>
+
+          <div class="detail-section antigravity-box">
+            <h4>Integración en Antigravity</h4>
+            <p id="detailAntigravityRole"></p>
+            <div id="detailPluginRow" class="plugin-id-box hidden">
+              <span class="plugin-label">ID del Plugin:</span>
+              <div class="plugin-code-wrap">
+                <code id="detailPluginId"></code>
+                <button id="copyPluginBtn" class="copy-btn" title="Copiar ID">Copiar</button>
+              </div>
+            </div>
+          </div>
+
+          <div class="detail-section">
+            <h4>Capacidades clave</h4>
+            <div id="detailCapabilities" class="cap-list"></div>
+          </div>
+
+          <div class="detail-section">
+            <h4>Relacionados en esta categoría</h4>
+            <div id="detailRelated" class="related-list"></div>
+          </div>
+        </div>
+      </aside>
+    </main>
+
+    <footer class="footer">
+      <span>Construido con <strong>Google Antigravity</strong> · Catálogo basado en capacidades nativas y plugins oficiales del Marketplace de Antigravity.</span>
+      <span id="visibleCountFooter"></span>
+    </footer>
+  </div>
+
+  <script src="data.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
