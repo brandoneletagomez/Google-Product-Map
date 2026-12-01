@@ -854,5 +854,151 @@ window.GOOGLE_MAP_DATA = {
       antigravityRole: "No incluido en Antigravity.",
       capabilities: ["E-commerce", "Feeds Shopping"]
     }
-  ]
+  ],
+
+  // Descripciones generales mostradas al mantener el cursor 4 segundos sobre las pestañas de filtro
+  filterHelp: {
+    status: {
+      all: {
+        title: "Todos los productos",
+        text: "Muestra el catálogo completo de productos de Google sin importar si están integrados o no en Antigravity."
+      },
+      included: {
+        title: "Incluidos en Antigravity",
+        text: "Filtra solo las herramientas que ya puedes usar dentro de Antigravity (tanto integradas de fábrica como mediante plugins oficiales de Google)."
+      },
+      native: {
+        title: "Nativo en Antigravity",
+        text: "Herramientas integradas directamente en el núcleo de Antigravity. Funcionan de inmediato sin instalar plugins adicionales."
+      },
+      official: {
+        title: "Plugin Oficial de Google",
+        text: "Productos conectados mediante plugins oficiales mantenidos por Google en el Marketplace de Antigravity."
+      },
+      partial: {
+        title: "Integración Parcial",
+        text: "Herramientas con acceso limitado: solo lectura, conexión mediante plugins de terceros (partners) o uso orientado únicamente a desarrolladores."
+      },
+      not_included: {
+        title: "No incluidos aún",
+        text: "Productos del ecosistema de Google que todavía no tienen integración nativa ni plugin oficial dentro de Antigravity."
+      }
+    },
+    category: {
+      all: {
+        title: "Todas las categorías",
+        text: "Muestra todas las familias de productos de Google al mismo tiempo, sin restringir por área o tipo de herramienta."
+      },
+      ai: {
+        title: "IA & Ciencia",
+        text: "Inteligencia artificial, asistentes, modelos generativos (texto, código, imagen, video y audio) y herramientas para investigación científica o análisis de datos."
+      },
+      workspace: {
+        title: "Google Workspace",
+        text: "Herramientas de oficina y trabajo diario: correo electrónico, documentos, hojas de cálculo, presentaciones, almacenamiento en la nube, calendario y videollamadas."
+      },
+      dev: {
+        title: "Cloud & Dev",
+        text: "Herramientas técnicas para programar, alojar páginas o servidores en la nube, manejar bases de datos, crear apps móviles/web y depurar código."
+      },
+      search: {
+        title: "Web & Mapas",
+        text: "Buscador de internet, navegador web, mapas, GPS, traductor de idiomas, noticias, cotizaciones financieras y comparador de viajes."
+      },
+      consumer: {
+        title: "Consumo",
+        text: "Aplicaciones de uso cotidiano y entretenimiento: videos, música, fotos, tienda de apps, televisión inteligente y billetera de pagos."
+      },
+      hardware: {
+        title: "Hardware & SO",
+        text: "Dispositivos físicos fabricados por Google (teléfonos Pixel, relojes, hogar inteligente Nest) y sistemas operativos como Android o ChromeOS."
+      },
+      business: {
+        title: "Negocios",
+        text: "Herramientas de marketing digital, analítica de visitas web, posicionamiento SEO, campañas publicitarias, monetización y gestión de comercios."
+      }
+    }
+  },
+
+  // Categorías ocultas (palabras clave funcionales) leídas únicamente por el buscador
+  hiddenTagsByProduct: {
+    antigravity: ["agentes", "automatizar", "programar", "ide", "asistente codigo", "workflow", "flujos", "productividad dev", "ia", "inteligencia artificial", "orquestar"],
+    gemini: ["ia", "inteligencia artificial", "chatbot", "chatgpt alternativa", "escribir", "resumir", "programar", "traducir", "analizar imagenes", "asistente", "preguntar"],
+    "gemini-api": ["api", "ia", "inteligencia artificial", "integrar ia", "desarrollo ia", "audio", "voz", "video", "imagen", "programar", "backend ia", "chatbot propio"],
+    "deepmind-media": ["crear imagenes", "generar fotos", "diseño grafico", "ilustracion", "crear videos", "animacion", "hacer musica", "audio", "canciones ia", "creatividad", "multimedia"],
+    "vertex-ai": ["entrenar modelos", "machine learning", "ia empresarial", "desplegar ia", "nube ia", "mlops", "ciencia de datos", "modelos propios"],
+    alphagenome: ["adn", "genetica", "biologia", "medicina", "ciencia", "salud investigacion", "genoma", "laboratorio"],
+    "science-suite": ["ciencia", "investigacion", "papers", "articulos cientificos", "quimica", "moleculas", "medicina", "ensayos clinicos", "estudiar", "academico"],
+    notebooklm: ["resumir pdf", "estudiar", "apuntes", "documentos ia", "podcast", "audio resumen", "investigar", "leer archivos", "notas inteligentes", "tesis"],
+    "ai-studio": ["probar prompts", "api key", "prototipo ia", "laboratorio ia", "testear gemini", "desarrollar ia"],
+    colab: ["python", "programar python", "notebooks", "jupyter", "ciencia de datos", "machine learning", "gpu", "ejecutar codigo en la nube", "estudiar programacion"],
+    kaggle: ["datasets", "datos publicos", "machine learning", "ciencia de datos", "competencias", "csv", "entrenar ia", "modelos abiertos"],
+
+    gmail: ["correo", "email", "mail", "enviar mensajes", "bandeja de entrada", "outlook alternativa", "comunicacion", "oficina", "trabajo", "escribir correos"],
+    gdrive: ["nube", "guardar archivos", "almacenamiento", "carpetas", "compartir archivos", "respaldo", "backup", "dropbox alternativa", "onedrive alternativa", "subir archivos"],
+    gdocs: ["word alternativa", "procesador de texto", "escribir documentos", "redactar", "informes", "cartas", "contratos", "pdf", "texto", "oficina", "editar texto"],
+    gsheets: ["excel alternativa", "hoja de calculo", "planillas", "tablas", "finanzas", "presupuesto", "contabilidad", "formulas", "graficos", "csv", "numeros", "datos", "reportes"],
+    gslides: ["powerpoint alternativa", "ppt", "presentaciones", "diapositivas", "exponer", "pitch", "charlas", "diseñar presentaciones", "oficina"],
+    gcalendar: ["calendario", "agenda", "agendar reuniones", "citas", "horarios", "recordatorios", "planificar", "turnos", "eventos", "organizar tiempo"],
+    gmeet: ["videollamadas", "reuniones virtuales", "zoom alternativa", "teams alternativa", "conferencia", "camara", "llamar en grupo", "trabajo remoto"],
+    gchat: ["mensajeria", "slack alternativa", "chat equipo", "hablar trabajo", "canales", "mensajes internos", "comunicacion laboral"],
+    gkeep: ["notas", "apuntes", "listas", "checklist", "post-it", "recordatorios rapidos", "ideas", "anotar", "notion ligero"],
+    gforms: ["encuestas", "formularios", "cuestionarios", "examenes", "votaciones", "inscripciones", "registro", "recopilar datos", "feedback clientes"],
+    gtasks: ["tareas", "pendientes", "to-do", "todo", "lista de tareas", "organizar trabajo", "productividad", "recordatorios"],
+    gsites: ["crear pagina web", "sitio web", "pagina html sin codigo", "no-code", "intranet", "wiki", "landing page", "portfolio", "web facil"],
+    gcontacts: ["contactos", "agenda telefonica", "telefonos", "directorio", "clientes", "guardar numeros", "libreta direcciones"],
+    gclassroom: ["clases", "educacion", "escuela", "universidad", "cursos", "alumnos", "profesores", "entregar tareas", "aula virtual"],
+
+    gcp: ["servidores", "nube", "hosting", "alojar web", "infraestructura", "deploy", "publicar app", "aws alternativa", "azure alternativa", "cloud", "redes", "almacenamiento servidores"],
+    "bigquery-data": ["base de datos", "sql", "analitica datos", "big data", "almacenar datos", "consultas sql", "data warehouse", "reportes masivos", "postgres", "mysql"],
+    gke: ["contenedores", "docker", "kubernetes", "microservicios", "escalar servidores", "devops", "infraestructura cloud"],
+    firebase: ["backend", "base de datos", "hosting web", "publicar pagina web", "login", "autenticacion", "usuarios", "crear app", "notificaciones", "supabase alternativa"],
+    "android-cli": ["programar android", "crear app android", "compilar apk", "emulador celular", "testing movil", "desarrollo movil"],
+    flutter: ["crear app", "app movil", "ios", "android", "multiplataforma", "programar interfaz", "diseño app", "web app", "react native alternativa"],
+    "chrome-devtools": ["depurar web", "debug", "inspeccionar html", "css", "javascript", "velocidad web", "performance", "probar pagina", "automatizar navegador", "scraping"],
+    "maps-platform": ["api mapas", "geolocalizacion", "poner mapa en web", "direcciones", "rutas api", "coordenadas", "lugares", "ubicacion app"],
+    looker: ["dashboards", "tableros", "bi", "business intelligence", "power bi alternativa", "tableau alternativa", "graficos empresariales", "metricas", "reportes gerenciales"],
+    "home-dev": ["iot", "internet de las cosas", "domotica desarrollo", "dispositivos inteligentes", "matter", "sensores", "programar hogar"],
+    "dev-knowledge": ["documentacion", "manuales", "ayuda programar", "guias oficiales", "referencia api", "aprender google cloud"],
+    angular: ["programar web", "frontend", "framework web", "typescript", "crear pagina web", "aplicacion web", "react alternativa"],
+    golang: ["programar backend", "lenguaje programacion", "servidores rapidos", "api backend", "microservicios", "software"],
+    "play-console": ["publicar app", "subir app android", "play store desarrolladores", "estadisticas app", "monetizar app"],
+
+    "google-search": ["buscar en internet", "buscador", "investigar", "encontrar informacion", "consultar web", "navegar"],
+    chrome: ["navegador", "abrir paginas web", "ver html", "internet", "browser", "extensiones", "web"],
+    "google-maps-app": ["mapas", "como llegar", "gps", "ubicacion", "direcciones", "negocios cerca", "restaurantes", "rutas", "navegacion"],
+    translate: ["traducir", "traductor", "idiomas", "ingles", "español", "diccionario", "traducir texto", "traducir web"],
+    earth: ["satelite", "mapa 3d", "geografia", "planeta", "terreno", "ver ciudades", "cartografia"],
+    scholar: ["investigacion academica", "tesis", "papers", "articulos", "universidad", "citas", "estudiar", "libros academicos"],
+    news: ["noticias", "diarios", "actualidad", "informacion", "prensa", "eventos mundiales"],
+    finance: ["bolsa", "acciones", "finanzas", "dolar", "divisas", "inversiones", "mercados", "economia", "cotizaciones"],
+    flights: ["vuelos", "pasajes", "viajes", "hoteles", "vacaciones", "turismo", "boletos avion", "comparar precios"],
+    waze: ["trafico", "gps", "manejar", "auto", "rutas rapidas", "alertas transito", "como llegar", "navegacion"],
+
+    youtube: ["videos", "ver videos", "subir videos", "streaming", "tutoriales", "cursos video", "canal", "entretenimiento", "reels", "shorts"],
+    "youtube-music": ["musica", "escuchar canciones", "spotify alternativa", "playlists", "audio", "albumes", "streaming musical"],
+    photos: ["fotos", "imagenes", "galeria", "guardar fotos", "respaldo fotos", "editar fotos", "albumes", "recuerdos", "nube fotos"],
+    "play-store": ["descargar apps", "instalar aplicaciones", "juegos android", "tienda apps", "libros digitales"],
+    "google-tv": ["television", "peliculas", "series", "smart tv", "streaming", "chromecast", "entretenimiento"],
+    wallet: ["pagar", "billetera digital", "tarjetas", "dinero", "pagos celular", "nfc", "boletos", "pases", "mercado pago alternativa"],
+
+    "android-os": ["celular", "telefono", "sistema operativo movil", "smartphone", "tablet"],
+    chromeos: ["computadora", "laptop", "notebook", "sistema operativo", "pc nube", "trabajo escolar"],
+    pixel: ["telefono", "celular", "smartphone", "camara movil", "hardware", "reloj"],
+    nest: ["casa inteligente", "domotica", "camaras seguridad", "parlante inteligente", "termostato", "asistente hogar"],
+    "wear-fitbit": ["reloj inteligente", "smartwatch", "salud", "ejercicio", "deporte", "pasos", "sueño", "fitness"],
+    "android-auto": ["auto", "coche", "vehiculo", "conducir", "pantalla auto", "gps auto"],
+
+    analytics: ["analitica web", "visitas web", "trafico", "metricas", "estadisticas pagina", "conversiones", "marketing", "usuarios web"],
+    "search-console": ["seo", "posicionamiento google", "aparecer en google", "indexar pagina", "palabras clave", "trafico organico", "marketing"],
+    "google-ads": ["publicidad", "anuncios", "campañas marketing", "promocionar negocio", "pagar anuncios", "ventas", "leads", "sem"],
+    adsense: ["ganar dinero web", "monetizar blog", "poner anuncios", "ingresos web", "publicidad"],
+    "business-profile": ["negocio local", "aparecer en maps", "tienda fisica", "horarios comercio", "reseñas clientes", "ficha google"],
+    "merchant-center": ["tienda online", "ecommerce", "vender productos", "catalogo compras", "google shopping", "ventas internet"]
+  }
 };
+
+// Adjunta las categorías ocultas a cada producto sin mostrarlas en la interfaz
+window.GOOGLE_MAP_DATA.products.forEach((product) => {
+  product.hiddenTags = window.GOOGLE_MAP_DATA.hiddenTagsByProduct[product.id] || [];
+});

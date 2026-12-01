@@ -3,24 +3,33 @@
   const SVG_NS = "http://www.w3.org/2000/svg";
 
   const state = {
-    view: "map",         // "map" | "grid"
-    layout: "orbits",    // "orbits" | "categories"
+    layout: "orbits",    // "orbits" (Órbita + Función) | "categories" (Clúster Funcional)
     statusFilter: "all", // "all" | "included" | "native" | "official" | "partial" | "not_included"
     categoryFilter: "all",
     search: "",
     selectedId: null,
+    detailOpen: false,
     hoveredId: null,
     transform: { x: 0, y: 0, scale: 0.74 },
     isDragging: false,
+    dragMoved: false,
     dragStart: { x: 0, y: 0 }
   };
 
   // DOM Elements
+  const mainStage = document.getElementById("mainStage");
+  const detailPanel = document.getElementById("detailPanel");
   const mapSvg = document.getElementById("mapSvg");
   const mapCanvasWrap = document.getElementById("mapCanvasWrap");
   const mapTooltip = document.getElementById("mapTooltip");
-  const cardsContainer = document.getElementById("cardsContainer");
+  const mapQuickCard = document.getElementById("mapQuickCard");
+  const quickCardBadge = document.getElementById("quickCardBadge");
+  const quickCardCat = document.getElementById("quickCardCat");
+  const quickCardName = document.getElementById("quickCardName");
+  const quickCardDesc = document.getElementById("quickCardDesc");
+  const filterInfoTooltip = document.getElementById("filterInfoTooltip");
   const searchInput = document.getElementById("searchInput");
+  const searchMatchBadge = document.getElementById("searchMatchBadge");
   const clearSearch = document.getElementById("clearSearch");
   const statusFilters = document.getElementById("statusFilters");
   const categoryFilters = document.getElementById("categoryFilters");
@@ -43,6 +52,13 @@
 
   const categoryById = Object.fromEntries(DATA.categories.map((c) => [c.id, c]));
 
+  function normalizeText(str) {
+    return String(str || "")
+      .normalize("NFD")
+      .replace(/[\u0300-\u036f]/g, "")
+      .toLowerCase();
+  }
+
   function el(tag, attrs = {}, parent = null) {
     const node = document.createElementNS(SVG_NS, tag);
     for (const [k, v] of Object.entries(attrs)) {
@@ -64,19 +80,21 @@
     }
 
     if (state.search.trim()) {
-      const q = state.search.trim().toLowerCase();
-      const haystack = [
-        product.name,
-        product.tagline,
-        product.description,
-        product.antigravityRole,
-        product.pluginId || "",
-        categoryById[product.category].name,
-        ...(product.capabilities || [])
-      ]
-        .join(" ")
-        .toLowerCase();
-      if (!haystack.includes(q)) return false;
+      const tokens = normalizeText(state.search.trim()).split(/\s+/).filter(Boolean);
+      const haystack = normalizeText(
+        [
+          product.name,
+          product.tagline,
+          product.description,
+          product.antigravityRole,
+          product.pluginId || "",
+          categoryById[product.category].name,
+          categoryById[product.category].shortName,
+          ...(product.capabilities || []),
+          ...(product.hiddenTags || [])
+        ].join(" ")
+      );
+      if (!tokens.every((token) => haystack.includes(token))) return false;
     }
 
     return true;
@@ -85,19 +103,29 @@
   function updateKPIs() {
     const all = DATA.products;
     const total = all.length;
-    const nativeCount = all.filter((p) => p.status === "native").length;
-    const officialCount = all.filter((p) => p.status === "official").length;
-    const includedCount = nativeCount + officialCount;
-    const partialCount = all.filter((p) => p.status === "partial").length;
-    const notCount = all.filter((p) => p.status === "not_included").length;
+    const includedCount = all.filter((p) => p.status === "native" || p.status === "official").length;
     const pct = Math.round((includedCount / total) * 100);
 
     document.getElementById("kpiTotal").textContent = total;
-    document.getElementById("kpiIncluded").textContent = `${includedCount} (${pct}%)`;
-    document.getElementById("kpiIncludedSub").textContent = `${nativeCount} nativos · ${officialCount} plugins oficiales`;
-    document.getElementById("kpiPartial").textContent = partialCount;
-    document.getElementById("kpiNotIncluded").textContent = notCount;
+    document.getElementById("kpiIncludedPct").textContent = `${pct}%`;
+    document.getElementById("kpiIncludedSub").textContent = `${includedCount} de ${total}`;
     document.getElementById("kpiBar").style.width = `${pct}%`;
+  }
+
+  function updateSearchBadge(matchCount) {
+    if (!state.search.trim()) {
+      searchMatchBadge.classList.add("hidden");
+      searchMatchBadge.textContent = "";
+      return;
+    }
+    searchMatchBadge.classList.remove("hidden");
+    if (matchCount === 0) {
+      searchMatchBadge.textContent = "Sin coincidencias";
+    } else if (matchCount === 1) {
+      searchMatchBadge.textContent = "1 herramienta";
+    } else {
+      searchMatchBadge.textContent = `${matchCount} herramientas`;
+    }
   }
 
   function renderCategoryFilters() {
@@ -136,58 +164,145 @@
   }
 
   // ==================== LAYOUT CALCULATIONS ====================
+  // Orden sectorial y sub-funcional para que herramientas con funciones afines queden juntas
+  const SECTOR_ORDER = ["ai", "dev", "search", "consumer", "hardware", "business", "workspace"];
+
+  const FUNCTIONAL_ORDER = {
+    ai: ["antigravity", "gemini", "gemini-api", "deepmind-media", "vertex-ai", "ai-studio", "notebooklm", "colab", "kaggle", "alphagenome", "science-suite"],
+    dev: ["gcp", "gke", "bigquery-data", "looker", "firebase", "flutter", "android-cli", "play-console", "chrome-devtools", "angular", "golang", "maps-platform", "home-dev", "dev-knowledge"],
+    search: ["google-search", "chrome", "scholar", "news", "finance", "translate", "flights", "google-maps-app", "waze", "earth"],
+    consumer: ["youtube", "youtube-music", "google-tv", "photos", "play-store", "wallet"],
+    hardware: ["android-os", "pixel", "wear-fitbit", "chromeos", "nest", "android-auto"],
+    business: ["analytics", "search-console", "google-ads", "adsense", "business-profile", "merchant-center"],
+    workspace: ["gdocs", "gsheets", "gslides", "gdrive", "gmail", "gchat", "gmeet", "gcalendar", "gtasks", "gkeep", "gcontacts", "gforms", "gsites", "gclassroom"]
+  };
+
+  function sortByFunctionalProximity(catId, items) {
+    const orderList = FUNCTIONAL_ORDER[catId] || [];
+    return [...items].sort((a, b) => {
+      const ia = orderList.indexOf(a.id);
+      const ib = orderList.indexOf(b.id);
+      return (ia === -1 ? 999 : ia) - (ib === -1 ? 999 : ib);
+    });
+  }
+
   function computeOrbitPositions() {
     const positions = {};
-    const groups = {
-      native: DATA.products.filter((p) => p.status === "native"),
-      official: DATA.products.filter((p) => p.status === "official"),
-      partial: DATA.products.filter((p) => p.status === "partial"),
-      not_included: DATA.products.filter((p) => p.status === "not_included")
+    const sectors = [];
+
+    // Pesos proporcionales para que sectores con más productos tengan más espacio angular
+    const sectorWeights = SECTOR_ORDER.map((catId) => {
+      const count = DATA.products.filter((p) => p.category === catId).length;
+      const extra = catId === "dev" ? 2.5 : 0;
+      return { catId, weight: Math.max(count + extra, 6.5) };
+    });
+    const totalWeight = sectorWeights.reduce((sum, s) => sum + s.weight, 0);
+
+    // Empezamos en -PI/2 (12 en punto) y dejamos margen a cada lado de la frontera
+    let currentAngle = -Math.PI / 2;
+    const TWO_PI = Math.PI * 2;
+
+    const ringSpecs = {
+      native: { radii: [148], nodeRadius: 19 },
+      official: { radii: [255, 345], radiiLarge: [232, 314, 396], nodeRadius: 15 },
+      partial: { radii: [474], nodeRadius: 13.5 },
+      not_included: { radii: [568, 656], nodeRadius: 12.5 }
     };
 
-    const placeOnRing = (items, radius, angleOffset = -Math.PI / 2) => {
-      const n = items.length;
-      items.forEach((p, i) => {
-        const angle = angleOffset + (i / n) * Math.PI * 2;
-        positions[p.id] = {
-          x: Math.cos(angle) * radius,
-          y: Math.sin(angle) * radius,
-          anchorX: 0,
-          anchorY: 0,
-          radius: p.status === "native" ? 19 : p.status === "official" ? 15 : 13
-        };
+    sectorWeights.forEach(({ catId, weight }) => {
+      const cat = categoryById[catId];
+      const span = (weight / totalWeight) * TWO_PI;
+      const startAngle = currentAngle;
+      const endAngle = currentAngle + span;
+      const midAngle = (startAngle + endAngle) / 2;
+      currentAngle = endAngle;
+
+      const catProducts = DATA.products.filter((p) => p.category === catId);
+      const includedCount = catProducts.filter((p) => p.status === "native" || p.status === "official").length;
+
+      sectors.push({
+        id: cat.id,
+        name: cat.shortName,
+        icon: cat.icon,
+        color: cat.color,
+        startAngle,
+        endAngle,
+        midAngle,
+        total: catProducts.length,
+        included: includedCount
       });
-    };
 
-    // Ring 1: Native (4 items)
-    placeOnRing(groups.native, 140, -Math.PI / 4);
+      // Dentro de cada sector funcional, ubicamos cada esfera en su órbita de integración
+      const pad = Math.min(0.11, span * 0.16);
+      const usableStart = startAngle + pad;
+      const usableEnd = endAngle - pad;
+      const usableSpan = Math.max(0.08, usableEnd - usableStart);
 
-    // Ring 2: Official (split into 2 clean sub-orbits so labels never collide)
-    const offInner = groups.official.slice(0, 9);
-    const offOuter = groups.official.slice(9);
-    placeOnRing(offInner, 260, -Math.PI / 2);
-    placeOnRing(offOuter, 355, -Math.PI / 2 + Math.PI / offOuter.length);
+      ["native", "official", "partial", "not_included"].forEach((status) => {
+        const bucket = sortByFunctionalProximity(
+          catId,
+          catProducts.filter((p) => p.status === status)
+        );
+        if (!bucket.length) return;
 
-    // Ring 3: Partial (7 items)
-    placeOnRing(groups.partial, 455, -Math.PI / 2 + 0.22);
+        const spec = ringSpecs[status];
+        let subArcs;
+        if (status === "official" && bucket.length >= 9) {
+          // 3 sub-arcos para sectores muy poblados (ej. Cloud & Dev con 11 oficiales)
+          const rList = spec.radiiLarge;
+          const a = Math.ceil(bucket.length / 3);
+          const b = Math.ceil((bucket.length - a) / 2);
+          subArcs = [
+            { r: rList[0], items: bucket.slice(0, a) },
+            { r: rList[1], items: bucket.slice(a, a + b) },
+            { r: rList[2], items: bucket.slice(a + b) }
+          ];
+        } else if (spec.radii.length === 2 && bucket.length >= 4) {
+          const split = Math.floor(bucket.length / 2);
+          subArcs = [
+            { r: spec.radii[0], items: bucket.slice(0, split) },
+            { r: spec.radii[1], items: bucket.slice(split) }
+          ];
+        } else {
+          const singleR =
+            spec.radii.length === 2
+              ? (spec.radii[0] + spec.radii[1]) / 2
+              : spec.radii[0];
+          subArcs = [{ r: singleR, items: bucket }];
+        }
 
-    // Ring 4: Not included (split into 2 outer sub-orbits)
-    const notInner = groups.not_included.slice(0, 15);
-    const notOuter = groups.not_included.slice(15);
-    placeOnRing(notInner, 555, -Math.PI / 2);
-    placeOnRing(notOuter, 650, -Math.PI / 2 + Math.PI / Math.max(notOuter.length, 1));
+        subArcs.forEach((arc, arcIdx) => {
+          const n = arc.items.length;
+          if (!n) return;
+          arc.items.forEach((p, i) => {
+            // Distribuir uniformemente dentro del sector funcional
+            const t = n === 1 ? 0.5 : (i + 0.5) / n;
+            // Pequeño desplazamiento angular entre sub-arcos para que las etiquetas no se alineen encima
+            const stagger = subArcs.length > 1 && n > 1 ? (arcIdx % 2 === 0 ? -0.015 : 0.015) : 0;
+            const angle = usableStart + Math.max(0.05, Math.min(0.95, t + stagger)) * usableSpan;
+            positions[p.id] = {
+              x: Math.cos(angle) * arc.r,
+              y: Math.sin(angle) * arc.r,
+              anchorX: 0,
+              anchorY: 0,
+              radius: spec.nodeRadius
+            };
+          });
+        });
+      });
+    });
 
-    return { positions, hubs: [] };
+    return { positions, hubs: [], sectors };
   }
 
   function computeCategoryPositions() {
     const positions = {};
     const hubs = [];
-    const cats = DATA.categories;
-    const hubRadius = 350;
+    const orderedCats = SECTOR_ORDER.map((id) => categoryById[id]);
+    const hubRadius = 355;
 
-    cats.forEach((cat, idx) => {
-      const baseAngle = -Math.PI / 2 + (idx / cats.length) * Math.PI * 2;
+    orderedCats.forEach((cat, idx) => {
+      const baseAngle = -Math.PI / 2 + (idx / orderedCats.length) * Math.PI * 2;
       const hx = Math.cos(baseAngle) * hubRadius;
       const hy = Math.sin(baseAngle) * hubRadius;
       const items = DATA.products.filter((p) => p.category === cat.id);
@@ -204,9 +319,14 @@
         included: includedCount
       });
 
-      // Sort so native & official appear closest / first
+      // Sort by integration closeness first, then functional proximity
       const order = { native: 0, official: 1, partial: 2, not_included: 3 };
-      const sorted = [...items].sort((a, b) => order[a.status] - order[b.status]);
+      const funcOrder = FUNCTIONAL_ORDER[cat.id] || [];
+      const sorted = [...items].sort(
+        (a, b) =>
+          order[a.status] - order[b.status] ||
+          (funcOrder.indexOf(a.id) - funcOrder.indexOf(b.id))
+      );
 
       const localInner = sorted.slice(0, Math.min(7, sorted.length));
       const localOuter = sorted.slice(7);
@@ -230,7 +350,26 @@
       }
     });
 
-    return { positions, hubs };
+    return { positions, hubs, sectors: [] };
+  }
+
+  function describeSectorWedge(innerR, outerR, startAngle, endAngle) {
+    const x1 = Math.cos(startAngle) * outerR;
+    const y1 = Math.sin(startAngle) * outerR;
+    const x2 = Math.cos(endAngle) * outerR;
+    const y2 = Math.sin(endAngle) * outerR;
+    const x3 = Math.cos(endAngle) * innerR;
+    const y3 = Math.sin(endAngle) * innerR;
+    const x4 = Math.cos(startAngle) * innerR;
+    const y4 = Math.sin(startAngle) * innerR;
+    const largeArc = endAngle - startAngle > Math.PI ? 1 : 0;
+    return [
+      `M ${x1} ${y1}`,
+      `A ${outerR} ${outerR} 0 ${largeArc} 1 ${x2} ${y2}`,
+      `L ${x3} ${y3}`,
+      `A ${innerR} ${innerR} 0 ${largeArc} 0 ${x4} ${y4}`,
+      "Z"
+    ].join(" ");
   }
 
   // ==================== RENDER MAP SVG ====================
@@ -252,16 +391,63 @@
     applyTransform(rootG, cx, cy);
 
     const layoutData = state.layout === "orbits" ? computeOrbitPositions() : computeCategoryPositions();
-    const { positions, hubs } = layoutData;
+    const { positions, hubs, sectors } = layoutData;
 
-    // Background rings / guides
+    // Background rings / functional sectors
     const bgLayer = el("g", {}, rootG);
     if (state.layout === "orbits") {
+      // Soft colored wedges & divider rays for functional sectors
+      sectors.forEach((sec) => {
+        const isActiveCat = state.categoryFilter === "all" || state.categoryFilter === sec.id;
+        el("path", {
+          d: describeSectorWedge(72, 705, sec.startAngle, sec.endAngle),
+          fill: sec.color,
+          "fill-opacity": state.categoryFilter === sec.id ? "0.10" : isActiveCat ? "0.045" : "0.015",
+          class: "sector-wedge"
+        }, bgLayer);
+
+        el("line", {
+          x1: Math.cos(sec.startAngle) * 72,
+          y1: Math.sin(sec.startAngle) * 72,
+          x2: Math.cos(sec.startAngle) * 712,
+          y2: Math.sin(sec.startAngle) * 712,
+          class: "sector-ray"
+        }, bgLayer);
+
+        // Outer clickable functional sector label
+        const lx = Math.cos(sec.midAngle) * 745;
+        const ly = Math.sin(sec.midAngle) * 745;
+        const secG = el("g", {
+          transform: `translate(${lx}, ${ly})`,
+          style: `opacity: ${isActiveCat ? 0.95 : 0.35};`
+        }, bgLayer);
+
+        const secTitle = el("text", {
+          y: 0,
+          class: "sector-label",
+          style: `fill: ${sec.color};`
+        }, secG);
+        secTitle.textContent = `${sec.icon} ${sec.name}`;
+
+        const secSub = el("text", {
+          y: 15,
+          class: "sector-label-sub"
+        }, secG);
+        secSub.textContent = `${sec.included}/${sec.total} integrados`;
+
+        secG.addEventListener("click", (ev) => {
+          ev.stopPropagation();
+          state.categoryFilter = state.categoryFilter === sec.id ? "all" : sec.id;
+          syncFilterUI();
+          renderAll();
+        });
+      });
+
       const rings = [
-        { r: 140, label: "ÓRBITA 1 · NATIVO EN ANTIGRAVITY", color: "#4285F4", dashed: false },
-        { r: 308, label: "ÓRBITA 2 · PLUGINS OFICIALES DE GOOGLE", color: "#34A853", dashed: false },
-        { r: 455, label: "ÓRBITA 3 · INTEGRACIÓN PARCIAL / PARTNERS", color: "#FBBC05", dashed: true },
-        { r: 602, label: "ÓRBITA 4 · NO INCLUIDOS EN ANTIGRAVITY AÚN", color: "#94A3B8", dashed: true }
+        { r: 148, label: "ÓRBITA 1 · NATIVO", color: "#4285F4", dashed: false },
+        { r: 315, label: "ÓRBITA 2 · OFICIAL", color: "#34A853", dashed: false },
+        { r: 468, label: "ÓRBITA 3 · PARCIAL", color: "#FBBC05", dashed: true },
+        { r: 615, label: "ÓRBITA 4 · NO INCLUIDO", color: "#94A3B8", dashed: true }
       ];
       rings.forEach((ring) => {
         el("circle", {
@@ -272,9 +458,10 @@
           style: `stroke: ${ring.color}; stroke-opacity: 0.24;`
         }, bgLayer);
 
+        // Etiqueta en el corredor superior (12 en punto) entre Workspace e IA & Ciencia
         const lbl = el("text", {
           x: 0,
-          y: -ring.r - 8,
+          y: -ring.r - 6,
           class: "orbit-title",
           "text-anchor": "middle",
           style: `fill: ${ring.color};`
@@ -381,33 +568,43 @@
 
     // Product Nodes
     const nodesLayer = el("g", {}, rootG);
+    const hasActiveSearch = Boolean(state.search.trim());
     DATA.products.forEach((p) => {
       const pos = positions[p.id];
       const st = DATA.statuses[p.status];
       const cat = categoryById[p.category];
       const isMatch = matchingSet.has(p.id);
+      const isSearchHit = hasActiveSearch && isMatch;
       const isSelected = state.selectedId === p.id;
 
       const g = el("g", {
-        class: `node-group ${isMatch ? "" : "dimmed"} ${isSelected ? "selected" : ""}`,
+        class: `node-group ${isMatch ? "" : "dimmed"} ${isSelected ? "selected" : ""} ${isSearchHit ? "search-hit" : ""}`,
         transform: `translate(${pos.x}, ${pos.y})`,
         "data-id": p.id
       }, nodesLayer);
 
-      // Outer halo for included products
-      if (p.status === "native" || p.status === "official" || isSelected) {
+      // Search hit highlight ring so matching tools stand out clearly on the map
+      if (isSearchHit) {
         el("circle", {
-          r: pos.radius + (isSelected ? 8 : 5),
+          r: pos.radius + 11,
+          class: "search-hit-ring"
+        }, g);
+      }
+
+      // Outer halo for included products
+      if (p.status === "native" || p.status === "official" || isSelected || isSearchHit) {
+        el("circle", {
+          r: pos.radius + (isSelected || isSearchHit ? 8 : 5),
           fill: st.glow,
-          opacity: isSelected ? 0.9 : 0.45
+          opacity: isSelected || isSearchHit ? 0.9 : 0.45
         }, g);
       }
 
       el("circle", {
         r: pos.radius,
         fill: st.color,
-        stroke: isSelected ? "#ffffff" : "rgba(255,255,255,0.65)",
-        "stroke-width": isSelected ? 3 : 1.5,
+        stroke: isSelected || isSearchHit ? "#ffffff" : "rgba(255,255,255,0.65)",
+        "stroke-width": isSelected ? 3 : isSearchHit ? 2.5 : 1.5,
         class: "node-circle"
       }, g);
 
@@ -433,7 +630,7 @@
       });
       g.addEventListener("click", (ev) => {
         ev.stopPropagation();
-        selectProduct(p.id);
+        handleMapNodeClick(p.id);
       });
     });
   }
@@ -466,14 +663,14 @@
 
   function fitMapToView() {
     const { width, height } = mapCanvasWrap.getBoundingClientRect();
-    const span = state.layout === "orbits" ? 1420 : 1220;
+    const span = state.layout === "orbits" ? 1680 : 1240;
     const minDim = Math.min(width || 900, height || 620);
-    const scale = Math.max(0.38, Math.min(1.0, (minDim - 44) / span));
-    state.transform = { x: 0, y: 0, scale };
+    const scale = Math.max(0.30, Math.min(1.0, (minDim - 54) / span));
+    state.transform = { x: 0, y: -6, scale };
     refreshTransform();
   }
 
-  // ==================== TOOLTIP ====================
+  // ==================== TOOLTIP & QUICK MAP CARD ====================
   function showTooltip(ev, product) {
     const st = DATA.statuses[product.status];
     const cat = categoryById[product.category];
@@ -481,12 +678,40 @@
       <strong>${product.name}</strong>
       <div class="tt-status" style="color:${st.color}">
         <span class="swatch" style="background:${st.color}"></span>
-        ${st.label} · ${cat.shortName}
+        ${st.shortLabel} · ${cat.shortName}
       </div>
-      <p>${product.antigravityRole}</p>
+      <p>${product.tagline}</p>
     `;
     mapTooltip.classList.remove("hidden");
     moveTooltip(ev);
+  }
+
+  function showQuickCard(product) {
+    const st = DATA.statuses[product.status];
+    const cat = categoryById[product.category];
+    quickCardBadge.className = `status-pill pill-${product.status}`;
+    quickCardBadge.textContent = st.shortLabel;
+    quickCardCat.innerHTML = `<span style="color:${cat.color}">${cat.icon}</span> ${cat.shortName}`;
+    quickCardName.textContent = product.name;
+    quickCardDesc.textContent = `${product.tagline}. ${product.description}`;
+    mapQuickCard.classList.remove("hidden");
+  }
+
+  function hideQuickCard() {
+    mapQuickCard.classList.add("hidden");
+  }
+
+  function handleMapNodeClick(id) {
+    const product = DATA.products.find((p) => p.id === id);
+    if (!product) return;
+    state.selectedId = id;
+    if (state.detailOpen) {
+      populateDetailPanel(product);
+      hideQuickCard();
+    } else {
+      showQuickCard(product);
+    }
+    renderAll();
   }
 
   function moveTooltip(ev) {
@@ -505,53 +730,15 @@
     mapTooltip.classList.add("hidden");
   }
 
-  // ==================== RENDER GRID VIEW ====================
-  function renderGrid() {
-    const list = DATA.products.filter(matchesFilters);
-    document.getElementById("gridCount").textContent = `Mostrando ${list.length} de ${DATA.products.length} productos`;
-    document.getElementById("visibleCountFooter").textContent = `${list.length} de ${DATA.products.length} productos visibles`;
-
-    cardsContainer.innerHTML = "";
-    if (!list.length) {
-      cardsContainer.innerHTML = `<div style="grid-column:1/-1;text-align:center;padding:42px;color:var(--text-muted)">No hay productos que coincidan con estos filtros. Prueba limpiar la búsqueda o cambiar la categoría.</div>`;
-      return;
-    }
-
-    const order = { native: 0, official: 1, partial: 2, not_included: 3 };
-    list.sort((a, b) => order[a.status] - order[b.status] || a.name.localeCompare(b.name, "es"));
-
-    list.forEach((p) => {
-      const st = DATA.statuses[p.status];
-      const cat = categoryById[p.category];
-      const card = document.createElement("article");
-      card.className = `product-card ${state.selectedId === p.id ? "selected" : ""}`;
-      card.innerHTML = `
-        <div class="card-top">
-          <span class="card-cat"><span style="color:${cat.color}">${cat.icon}</span> ${cat.shortName}</span>
-          <span class="status-pill pill-${p.status}">${st.shortLabel}</span>
-        </div>
-        <h3>${p.name}</h3>
-        <p>${p.tagline}</p>
-        <div class="card-caps">
-          ${(p.capabilities || []).slice(0, 3).map((c) => `<span class="card-cap">${c}</span>`).join("")}
-        </div>
-      `;
-      card.addEventListener("click", () => selectProduct(p.id));
-      cardsContainer.appendChild(card);
-    });
+  // ==================== VISIBLE COUNTS ====================
+  function updateVisibleCounts() {
+    const visibleCount = DATA.products.filter(matchesFilters).length;
+    updateSearchBadge(visibleCount);
+    document.getElementById("visibleCountFooter").textContent = `${visibleCount} de ${DATA.products.length} productos visibles`;
   }
 
   // ==================== DETAIL INSPECTOR ====================
-  function selectProduct(id) {
-    state.selectedId = id;
-    const product = DATA.products.find((p) => p.id === id);
-    if (!product) {
-      detailEmpty.classList.remove("hidden");
-      detailContent.classList.add("hidden");
-      renderAll();
-      return;
-    }
-
+  function populateDetailPanel(product) {
     const st = DATA.statuses[product.status];
     const cat = categoryById[product.category];
 
@@ -590,8 +777,38 @@
       btn.addEventListener("click", () => selectProduct(rel.id));
       detailRelated.appendChild(btn);
     });
+  }
 
+  function closeDetailPanel() {
+    state.detailOpen = false;
+    state.selectedId = null;
+    detailPanel.classList.add("hidden");
+    mainStage.classList.add("detail-closed");
+    detailEmpty.classList.remove("hidden");
+    detailContent.classList.add("hidden");
+    hideQuickCard();
     renderAll();
+    setTimeout(refreshTransform, 20);
+  }
+
+  function selectProduct(id) {
+    if (!id) {
+      closeDetailPanel();
+      return;
+    }
+    const product = DATA.products.find((p) => p.id === id);
+    if (!product) {
+      closeDetailPanel();
+      return;
+    }
+    state.selectedId = id;
+    state.detailOpen = true;
+    hideQuickCard();
+    detailPanel.classList.remove("hidden");
+    mainStage.classList.remove("detail-closed");
+    populateDetailPanel(product);
+    renderAll();
+    setTimeout(refreshTransform, 20);
   }
 
   function syncFilterUI() {
@@ -605,7 +822,7 @@
 
   function renderAll() {
     renderMap();
-    renderGrid();
+    updateVisibleCounts();
   }
 
   // ==================== EXPORT CSV ====================
@@ -639,26 +856,102 @@
     URL.revokeObjectURL(url);
   }
 
+  // ==================== 4-SECOND FILTER HOVER TOOLTIP ====================
+  let filterHoverTimer = null;
+  let activeHoverChip = null;
+
+  function hideFilterInfoTooltip() {
+    if (filterHoverTimer) {
+      clearTimeout(filterHoverTimer);
+      filterHoverTimer = null;
+    }
+    if (activeHoverChip) {
+      activeHoverChip.classList.remove("hover-holding");
+      activeHoverChip = null;
+    }
+    filterInfoTooltip.classList.add("hidden");
+  }
+
+  function showFilterInfoTooltip(chipEl, info, kindLabel) {
+    filterInfoTooltip.innerHTML = `
+      <div class="fit-header">
+        <span>${info.title}</span>
+        <span class="fit-badge">${kindLabel}</span>
+      </div>
+      <p>${info.text}</p>
+    `;
+    filterInfoTooltip.classList.remove("hidden");
+
+    const rect = chipEl.getBoundingClientRect();
+    const ttRect = filterInfoTooltip.getBoundingClientRect();
+    const margin = 10;
+
+    let left = rect.left + rect.width / 2 - ttRect.width / 2;
+    left = Math.max(margin, Math.min(left, window.innerWidth - ttRect.width - margin));
+
+    let top = rect.bottom + 8;
+    if (top + ttRect.height > window.innerHeight - margin) {
+      top = Math.max(margin, rect.top - ttRect.height - 8);
+    }
+
+    filterInfoTooltip.style.left = `${left}px`;
+    filterInfoTooltip.style.top = `${top}px`;
+  }
+
+  function bindFilterHoverHelp(container, kind) {
+    const helpMap = (DATA.filterHelp && DATA.filterHelp[kind]) || {};
+    const kindLabel = kind === "category" ? "Categoría" : "Filtro";
+
+    container.addEventListener("pointerover", (ev) => {
+      const chip = ev.target.closest(".chip");
+      if (!chip || chip === activeHoverChip) return;
+
+      hideFilterInfoTooltip();
+
+      const key = kind === "category" ? chip.dataset.category : chip.dataset.status;
+      const info = helpMap[key];
+      if (!info) return;
+
+      activeHoverChip = chip;
+      // Trigger CSS 4-second subtle progress bar
+      void chip.offsetWidth;
+      chip.classList.add("hover-holding");
+
+      filterHoverTimer = setTimeout(() => {
+        if (activeHoverChip === chip) {
+          showFilterInfoTooltip(chip, info, kindLabel);
+        }
+      }, 4000);
+    });
+
+    container.addEventListener("pointerout", (ev) => {
+      const chip = ev.target.closest(".chip");
+      if (!chip || chip !== activeHoverChip) return;
+      if (ev.relatedTarget && chip.contains(ev.relatedTarget)) return;
+      hideFilterInfoTooltip();
+    });
+
+    container.addEventListener("click", () => {
+      hideFilterInfoTooltip();
+    });
+  }
+
   // ==================== EVENTS ====================
   function bindEvents() {
-    // View switcher
-    document.querySelectorAll(".view-btn").forEach((btn) => {
-      btn.addEventListener("click", () => {
-        state.view = btn.dataset.view;
-        document.querySelectorAll(".view-btn").forEach((b) => {
-          const active = b.dataset.view === state.view;
-          b.classList.toggle("active", active);
-          b.setAttribute("aria-selected", String(active));
-        });
-        document.getElementById("mapView").classList.toggle("active", state.view === "map");
-        document.getElementById("gridView").classList.toggle("active", state.view === "grid");
-        if (state.view === "map") {
-          setTimeout(() => {
-            renderMap();
-            fitMapToView();
-          }, 20);
-        }
-      });
+    bindFilterHoverHelp(statusFilters, "status");
+    bindFilterHoverHelp(categoryFilters, "category");
+    window.addEventListener("scroll", hideFilterInfoTooltip, { passive: true });
+
+    // Quick map card actions
+    document.getElementById("closeQuickCardBtn").addEventListener("click", () => {
+      state.selectedId = null;
+      hideQuickCard();
+      renderAll();
+    });
+    document.getElementById("openFullDetailBtn").addEventListener("click", () => {
+      if (state.selectedId) {
+        selectProduct(state.selectedId);
+      }
     });
 
     // Layout switcher
@@ -748,8 +1041,9 @@
 
     // Mouse Pan & Wheel Zoom
     mapCanvasWrap.addEventListener("mousedown", (ev) => {
-      if (ev.target.closest(".node-group")) return;
+      if (ev.target.closest(".node-group") || ev.target.closest(".map-quick-card")) return;
       state.isDragging = true;
+      state.dragMoved = false;
       mapCanvasWrap.classList.add("dragging");
       state.dragStart = {
         x: ev.clientX - state.transform.x,
@@ -759,14 +1053,29 @@
 
     window.addEventListener("mousemove", (ev) => {
       if (!state.isDragging) return;
-      state.transform.x = ev.clientX - state.dragStart.x;
-      state.transform.y = ev.clientY - state.dragStart.y;
+      const nextX = ev.clientX - state.dragStart.x;
+      const nextY = ev.clientY - state.dragStart.y;
+      if (Math.abs(nextX - state.transform.x) > 3 || Math.abs(nextY - state.transform.y) > 3) {
+        state.dragMoved = true;
+      }
+      state.transform.x = nextX;
+      state.transform.y = nextY;
       refreshTransform();
     });
 
     window.addEventListener("mouseup", () => {
       state.isDragging = false;
       mapCanvasWrap.classList.remove("dragging");
+    });
+
+    mapCanvasWrap.addEventListener("click", (ev) => {
+      if (state.dragMoved) return;
+      if (ev.target.closest(".node-group") || ev.target.closest(".map-quick-card")) return;
+      if (!state.detailOpen && state.selectedId) {
+        state.selectedId = null;
+        hideQuickCard();
+        renderAll();
+      }
     });
 
     mapCanvasWrap.addEventListener(
@@ -781,9 +1090,7 @@
     );
 
     window.addEventListener("resize", () => {
-      if (state.view === "map") {
-        refreshTransform();
-      }
+      refreshTransform();
     });
   }
 
